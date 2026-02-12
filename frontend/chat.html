@@ -1,0 +1,208 @@
+<html lang="en">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <title>Chat</title>
+    <!-- <script src="https://cdn.socket.io/4.0.1/socket.io.min.js"></script> -->
+        <link rel="stylesheet" href="styles.css" />
+    </head>
+    <body>
+        <h3 class="top">Welcome, <span id="username-display"></span></h3>
+
+        <div class="chat-container">
+            <div class="sidebar">
+                <h3>Online Users</h3>
+
+                <!-- <div style="background-color: green; width: 10px;height: 10px;  border-radius: 50%;"></div> -->
+                <ul id="user-list" style="color: green;"></ul>
+            </div>
+            <div class="chat-box">
+                <div id="chat-window"></div>
+                <input type="text" id="message-box" placeholder="Your message..." />
+                <button id="send-button">Send</button>
+            </div>
+        </div>
+    <div>
+        <button id="logout-button">Logout</button>
+    </div>
+    <script src="./node_modules/socket.io-client/dist/socket.io.min.js"></script>                                        <!-- to use the package socket io-client in front you must import its file in script or use its cdn and now we used its file script         -->
+
+
+    <script>
+        // 1 - ********************************************************************************************************************************************
+        const socket = io("http://localhost:3200", {
+        auth: { token: localStorage.getItem("token") },                                                                                    //when connecting to back end i send to it in handshake which is in socket ,  auth / token ,   the back end take it and and get from it the user who is connecting
+        });
+    
+    let mySocketId=null;                                                                                                                            // i will use this to pick up my socket id and remove me from ui from online users
+    socket.on("connect", () => {
+        console.log("Connected to backend successfully!");
+        mySocketId = socket.id;
+    });
+//*********************************************************************************************************************************************************
+    const onlineUsers = [];
+    const userList = document.getElementById("user-list");
+    const messageBox = document.getElementById("message-box");
+    const sendButton = document.getElementById("send-button");
+    const logoutButton = document.getElementById("logout-button");
+    const chatWindow = document.getElementById("chat-window");
+    const usernameDisplay = document.getElementById("username-display");
+    let user = localStorage.getItem("username");
+    let token = localStorage.getItem("token");
+
+      // socket.auth = { email, password };
+      // socket.connect();
+
+    if (!user) {
+        window.location.href = "login.html";
+    } else {
+        usernameDisplay.textContent = user;
+    }
+
+    sendButton.addEventListener("click", () => {
+        const message = messageBox.value;
+        if (message.trim()) {
+          // socket.emit("message", { sender: user, text: message });
+            const p = document.createElement("p");
+            p.textContent = `you: ${message}`;
+            p.style.backgroundColor="#7c3aed"
+            p.style.borderRadius="10px"
+            p.style.padding="15px"
+            p.style.color="white"
+            chatWindow.appendChild(p);
+            const userID = document.querySelector("h4").id;
+            //5- ****************************************************************************************************************************************************
+            socket.emit("private-message", {                                                                           //when the user clicks on send button , he emits and event and send with it the message , and the reiceiver (userId) , in backend i will listen on this event , when it is emiited i will emit another event which is listened by the reciever(front end also) and i will send to it the message and the sender
+            message,
+            to: userID,
+        });
+        //**************************************************************************************************************************************************
+        messageBox.value = "";
+        }
+        });
+
+      // Done
+        //2-************************************************************************************************************************************************
+        socket.on("users", (onlineUsers) => {
+            userList.innerHTML = "";
+            onlineUsers.forEach((user) => {
+                if (user.socketId === mySocketId) return;                                                   //to remove me from online users
+                const li = document.createElement("li");
+                li.id = user.socketId;
+
+                /* profile image */
+                const img = document.createElement("img");
+                img.src = user.userPic;   // صورة اليوزر
+                img.style.width="40px";
+                img.style.height="40px";
+                img.style.borderRadius="50%"
+                img.alt = user.userName;
+
+                /* username */
+                const span = document.createElement("span");
+                span.textContent = user.userName;
+
+                /* append */
+                li.appendChild(img);
+                li.appendChild(span);
+
+                li.style.fontSize="16px"
+                li.id = `${user.socketId}`;
+//******************************************************************************************************************************************************
+
+        li.addEventListener("click",async () => {
+            chatWindow.innerHTML = "";
+
+            const h4 = document.createElement("h4");
+            h4.textContent = user.userName;
+            h4.id = user.socketId;
+            chatWindow.appendChild(h4);
+
+            // 👇 1) نجيب الشات القديم
+            const res = await fetch(
+                `http://localhost:3200/chat/${user.socketId}`,
+                {
+                headers: {
+                    Authorization: `Bearer ${localStorage.getItem("token")}`,
+                },
+                }
+            );
+
+            const data = await res.json();
+            const messages = data.chat.messages;
+
+  // 👇 2) نعرض الرسائل
+            messages.forEach((msg) => {
+            const p = document.createElement("p");
+
+        // ✅ sender هنا String
+            if (msg.sender === user.socketId) {
+                p.textContent = `${user.userName}: ${msg.messageContent}`;
+                p.style.backgroundColor = "gray";
+                p.style.color = "black";
+            } else {
+                p.textContent = `you: ${msg.messageContent}`;
+                p.style.backgroundColor = "#7c3aed";
+                p.style.color = "white";
+        }
+
+        p.style.borderRadius = "10px";
+        p.style.padding = "15px";
+        chatWindow.appendChild(p);
+    });
+});
+            userList.appendChild(li);
+        });
+    });
+
+
+
+
+      // Done
+      //3- *******************************************************************************************************************************************
+        socket.on("user_connected", (user) => {
+            alert(` ${user.userName} is online now!`);
+        });
+        //******************************************************************************************************************************************
+
+      // Done
+      //4-***************************************************************************************************************************************************
+        socket.on("user_disconnected", (user) => {
+            const userElement = document.getElementById(`${user.socketId}`);
+            if (userElement) {
+                userElement.remove();
+            }
+            alert(`User ${user.userName} is offline now!`);
+            });
+            //***********************************************************************************************************************************************
+      // Done
+        socket.on("connect_error", (err) => {
+            console.log({ err });
+        });
+
+        socket.onAny((event, ...args) => {
+            console.log(event, args);
+        });
+        //6 - ************************************************************************************************************************************************
+        socket.on("private-message", ({ message, from }) => {
+            const p = document.createElement("p");
+            p.textContent = `${from}: ${message}`;
+            p.style.backgroundColor="gray"
+            p.style.borderRadius="10px"
+            p.style.padding="15px"
+            p.style.color="black"
+            chatWindow.appendChild(p);
+        });
+
+      // Done
+        logoutButton.addEventListener("click", () => {
+            const usertoken = localStorage.getItem("token");
+            // emit event "disconnect" which i will listent on in backend
+            socket.disconnect(); // disconnect socket from backend
+            localStorage.removeItem("token");
+            localStorage.removeItem("username");
+            window.location.href = "login.html";
+        });
+    </script>
+</body>
+</html>

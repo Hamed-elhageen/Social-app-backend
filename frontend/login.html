@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <title>Login</title>
+
+        <style>
+            * {
+                box-sizing: border-box;
+                font-family: Arial, Helvetica, sans-serif;
+            }
+
+            body {
+                margin: 0;
+                height: 100vh;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                background: linear-gradient(135deg, #4f46e5, #6366f1);
+            }
+
+            .container {
+                width: 100%;
+                max-width: 380px;
+                background: #ffffff;
+                padding: 32px;
+                border-radius: 10px;
+                box-shadow: 0 15px 30px rgba(0, 0, 0, 0.2);
+            }
+
+            h2 {
+                text-align: center;
+                margin-bottom: 24px;
+                color: #333;
+            }
+
+            input {
+                width: 100%;
+                padding: 12px;
+                margin-bottom: 16px;
+                border: 1px solid #ddd;
+                border-radius: 6px;
+                font-size: 15px;
+            }
+
+            input:focus {
+                outline: none;
+                border-color: #4f46e5;
+            }
+
+            button {
+                width: 100%;
+                padding: 12px;
+                background: #4f46e5;
+                color: #fff;
+                border: none;
+                border-radius: 6px;
+                font-size: 16px;
+                font-weight: bold;
+                cursor: pointer;
+            }
+
+            button:hover {
+                background: #4338ca;
+            }
+        </style>
+    </head>
+
+    <body>
+        <div class="container">
+            <h2>Login</h2>
+            <input type="email" id="email" placeholder="Email" />
+            <input type="password" id="password" placeholder="Password" />
+            <button id="login-button">Login</button>
+        </div>
+
+        <script>
+            // const socket = io("http://localhost:5000", { autoConnect: false });
+
+            document
+                .getElementById("login-button")
+                .addEventListener("click", () => {
+                    const email = document.getElementById("email").value;
+                    const password = document.getElementById("password").value;
+
+                    fetch("http://localhost:3200/auth/login", {
+                        method: "POST",
+                        headers: {
+                            "Content-Type": "application/json",
+                        },
+                        body: JSON.stringify({ email, password }),
+                    })
+                        .then((response) => response.json())
+                        .then((json) => {
+                            console.log(json.data);
+                            if (json.success) {
+                                localStorage.setItem(
+                                    "token",
+                                    json.access_token
+                                );
+                                localStorage.setItem(
+                                    "username",
+                                    json.data.userName
+                                );
+                                window.location.href = "chat.html";
+                            } else {
+                                alert("Login failed");
+                            }
+                        })
+                        .catch((err) =>
+                            console.error("Login error:", err)
+                        );
+                });
+        </script>
+    </body>
+</html>
